@@ -58,6 +58,6 @@ Processed objects would be served at `https://{CloudFrontDomainName}/elevation/{
 
 The renderer colourises the first band of an already prepared DEM using a bundled palette in metres. It preserves raster dimensions and requires aligned Web Mercator inputs for XYZ layer use. Coverage discovery, area-to-tile conversion, job orchestration, and distributed processing are research directions in the [roadmap](docs/roadmap.md).
 
-The project uses a provisional [MIT license](LICENSE). Third-party data and dependencies retain their own terms. Consult the [AWS Terrain Tiles registry](https://registry.opendata.aws/terrain-tiles/) and [dataset attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) before redistributing processed tiles.
+Stratum Engine is open source under the [MIT License](LICENSE). Third-party data and dependencies retain their own terms. Consult the [AWS Terrain Tiles registry](https://registry.opendata.aws/terrain-tiles/) and [dataset attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) before redistributing processed tiles.
 
-The initial commit uses a reconstructed 15 November 2025 baseline timestamp for both author and committer. The scaffold was created later. Subsequent work uses its actual dates.
+The scaffolding and licensing commits use reconstructed author and committer timestamps of 10:00 and 10:03 SAST on 15 November 2025. The work took place later. Subsequent commits use their actual dates.
