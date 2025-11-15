@@ -1,0 +1,193 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Stratum tile storage, delivery and EC2 worker identity
+
+Parameters:
+  ProjectPrefix:
+    Type: String
+    Default: stratum
+    AllowedPattern: '[a-z][a-z0-9]{1,11}'
+  EnvironmentName:
+    Type: String
+    Default: dev
+    AllowedPattern: '[a-z][a-z0-9]{1,11}'
+  CorsAllowedOrigins:
+    Type: CommaDelimitedList
+    Default: 'http://localhost:5173'
+    Description: Browser origins allowed to read tiles. Enter comma-separated origins without trailing slashes.
+  OutputPrefix:
+    Type: String
+    Default: elevation
+    AllowedPattern: '[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*'
+  AuthenticatedSourceBucket:
+    Type: String
+    Default: ''
+    AllowedPattern: '|[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
+    Description: Optional source bucket whose GeoTIFF objects require signed requests.
+  AuthenticatedSourcePrefix:
+    Type: String
+    Default: v2/geotiff
+    AllowedPattern: '[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)*'
+
+Conditions:
+  HasAuthenticatedSource: !Not [!Equals [!Ref AuthenticatedSourceBucket, '']]
+
+Resources:
+  TilesBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub '${ProjectPrefix}-${EnvironmentName}-${AWS::AccountId}-${AWS::Region}'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      CorsConfiguration:
+        CorsRules:
+          - AllowedMethods: [GET, HEAD]
+            AllowedOrigins: !Ref CorsAllowedOrigins
+            MaxAge: 600
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectPrefix
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+  TileOriginAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${TilesBucket}-oac'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  TileResponseHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${TilesBucket}-cors'
+        CorsConfig:
+          AccessControlAllowCredentials: false
+          AccessControlAllowHeaders:
+            Items: ['*']
+          AccessControlAllowMethods:
+            Items: [GET, HEAD]
+          AccessControlAllowOrigins:
+            Items: !Ref CorsAllowedOrigins
+          OriginOverride: true
+
+  TileDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        HttpVersion: http2
+        IPV6Enabled: true
+        Origins:
+          - Id: tiles
+            DomainName: !GetAtt TilesBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt TileOriginAccess.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: tiles
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          # AWS managed CachingOptimized policy.
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ResponseHeadersPolicyId: !Ref TileResponseHeaders
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectPrefix
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+  TilesBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref TilesBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowDistributionRead
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${TilesBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${TileDistribution}'
+          - Sid: RequireSecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource:
+              - !GetAtt TilesBucket.Arn
+              - !Sub '${TilesBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+                aws:PrincipalIsAWSService: 'false'
+
+  ProcessingRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: RasterInputOutput
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:PutObject, s3:AbortMultipartUpload]
+                Resource: !Sub '${TilesBucket.Arn}/${OutputPrefix}/*.webp'
+              - !If
+                - HasAuthenticatedSource
+                - Effect: Allow
+                  Action: s3:GetObject
+                  Resource: !Sub 'arn:${AWS::Partition}:s3:::${AuthenticatedSourceBucket}/${AuthenticatedSourcePrefix}/*.tif'
+                - !Ref AWS::NoValue
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectPrefix
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+  ProcessingInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref ProcessingRole]
+
+Outputs:
+  ProcessedTilesBucket:
+    Value: !Ref TilesBucket
+  CloudFrontDistributionId:
+    Value: !Ref TileDistribution
+  CloudFrontDomainName:
+    Value: !GetAtt TileDistribution.DomainName
+  ProcessingRoleArn:
+    Value: !GetAtt ProcessingRole.Arn
+  ProcessingInstanceProfileName:
+    Value: !Ref ProcessingInstanceProfile
