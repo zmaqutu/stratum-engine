@@ -6,3 +6,6 @@
 !src/stratum/
 !src/stratum/*.py
 !src/stratum/elevation.txt
+!palettes/
+!palettes/mby.cpt
+!palettes/GPL-2.0.txt

@@ -11,7 +11,9 @@ from .tiles import generate_tiles
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="stratum", description="Encode elevation rasters with GDAL.")
-    parser.add_argument("--palette", type=Path, help="GDAL colour-relief palette file")
+    parser.add_argument(
+        "--palette", type=Path, help="GDAL colour-relief palette file (.txt or RGB .cpt)"
+    )
     commands = parser.add_subparsers(dest="command", required=True)
 
     local = commands.add_parser("encode-local", help="Encode an explicit input path")

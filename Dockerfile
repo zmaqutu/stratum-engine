@@ -1,4 +1,4 @@
-FROM ghcr.io/osgeo/gdal:ubuntu-small-3.11.5
+FROM ghcr.io/osgeo/gdal:ubuntu-small-3.11.5 AS engine
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends python3-venv \
@@ -18,3 +18,8 @@ RUN pip install --no-cache-dir . \
 
 WORKDIR /data
 ENTRYPOINT ["stratum"]
+
+FROM engine AS with-mby
+COPY palettes/mby.cpt palettes/GPL-2.0.txt /opt/stratum/palettes/
+
+FROM engine AS standard

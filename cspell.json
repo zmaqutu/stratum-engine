@@ -2,6 +2,7 @@
   "version": "0.2",
   "language": "en-GB,en-US",
   "words": [
+    "Burak",
     "checkpointing",
     "delenv",
     "EPSG",
@@ -11,7 +12,9 @@
     "gdalinfo",
     "geospatial",
     "GeoTIFF",
+    "Gnomovision",
     "hillshade",
+    "Kreylos",
     "Maqutu",
     "mosaicking",
     "ncellsize",
@@ -29,6 +32,7 @@
     "viewshed",
     "vsis3",
     "WebP",
+    "Yikilmaz",
     "Zongo"
   ]
 }

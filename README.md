@@ -27,8 +27,10 @@ stratum encode-zoom --zoom 7 --workers 4 --max-in-flight 16 --limit 10
 
 Settings come from the process environment. To apply `.env.example` values, copy it to `.env` and load that file with your shell or use Docker’s `--env-file`. For a local XYZ tree, set `STRATUM_SOURCE_ROOT` to the directory containing `{z}/{x}/{y}.tif`. For another S3 source, set the bucket, prefix, source region, and signing mode as appropriate. Set `STRATUM_OUTPUT_BUCKET` only when publishing is intended and configure standard AWS authentication and `AWS_REGION` for the destination. For explicit `/vsis3/` input paths passed to `encode-local`, set GDAL’s `AWS_NO_SIGN_REQUEST=YES` and `AWS_REGION` if the source needs unsigned access. The separate upload subprocess always signs its requests.
 
+The engine defaults to its bundled elevation palette. To use the optional `mby` palette from the repository root, pass `--palette` or set `STRATUM_PALETTE=./palettes/mby.cpt`.
+
 ```sh
-stratum --palette ./my-palette.txt encode-local --input ./sample.tif --output ./output.webp
+stratum --palette ./palettes/mby.cpt encode-local --input ./sample.tif --output ./output.webp
 ```
 
 ## Docker
@@ -44,6 +46,17 @@ docker run --rm \
 
 The image uses Ubuntu 24.04 with Python 3.12 and OSGeo GDAL 3.11.5. A future EC2 worker could run the same image with an instance profile and access to instance metadata.
 
+Build the optional `with-mby` target to include the palette and its license in the image.
+
+```sh
+docker build --target with-mby -t stratum-engine:mby .
+docker run --rm \
+  --mount "type=bind,src=$PWD/sample.tif,dst=/input/sample.tif,readonly" \
+  --mount "type=bind,src=$PWD/output,dst=/data" \
+  stratum-engine:mby --palette /opt/stratum/palettes/mby.cpt \
+  encode-local --input /input/sample.tif --output /data/sample.webp
+```
+
 ## Infrastructure
 
 `infrastructure/template.yaml` defines the proposed `stratum-infrastructure` stack. It contains a private, retained S3 bucket, a read-only HTTPS CloudFront distribution using Origin Access Control, and an EC2 role and instance profile. The template provisions storage and delivery when deployed. Local validation is credential-free.
@@ -58,6 +71,8 @@ Processed objects would be served at `https://{CloudFrontDomainName}/elevation/{
 
 The renderer applies a bundled colour palette in metres to the first band of an already prepared DEM. It preserves raster dimensions and requires aligned Web Mercator inputs for XYZ layer use. Coverage discovery, area-to-tile conversion, job orchestration, and distributed processing are research directions in the [roadmap](docs/roadmap.md).
 
-Stratum Engine is open source under the [MIT License](LICENSE). Third-party data and dependencies retain their own terms. Consult the [AWS Terrain Tiles registry](https://registry.opendata.aws/terrain-tiles/) and [dataset attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) before redistributing processed tiles.
+Stratum Engine is open source under the [MIT License](LICENSE). The optional `mby` palette by M. Burak Yikilmaz is [GPLv2](palettes/GPL-2.0.txt). The copy here expands the RGB fields for GDAL and retains the original colour stops. For the Project Dawn recording, exclude `palettes/` from the starter archive and render with the bundled palette. [Palette source](https://phillips.shef.ac.uk/pub/cpt-city/mby)
+
+Third-party data and dependencies retain their own terms. Consult the [AWS Terrain Tiles registry](https://registry.opendata.aws/terrain-tiles/) and [dataset attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) before redistributing processed tiles.
 
 The scaffolding and licensing commits use reconstructed author and committer timestamps of 10:00 and 10:03 SAST on 15 November 2025. The work took place later. Subsequent commits use their actual dates.
