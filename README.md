@@ -1,6 +1,6 @@
 # Stratum Engine
 
-Stratum is an early experimental geospatial processing and visualisation project. This repository contains the Python CLI, GDAL elevation renderer, and an undeployed CloudFormation template. The independent `stratum-web` repository contains the map workspace.
+Stratum is an early experimental geospatial processing and visualisation project. This repository contains the Python CLI, GDAL elevation renderer, and a CloudFormation template for future deployment. The independent `stratum-web` repository contains the map workspace.
 
 ## Local development
 
@@ -56,7 +56,7 @@ Processed objects would be served at `https://{CloudFrontDomainName}/elevation/{
 
 ## Status and license
 
-The renderer colourises the first band of an already prepared DEM using a bundled palette in metres. It preserves raster dimensions and requires aligned Web Mercator inputs for XYZ layer use. Coverage discovery, area-to-tile conversion, job orchestration, and distributed processing are research directions in the [roadmap](docs/roadmap.md).
+The renderer applies a bundled colour palette in metres to the first band of an already prepared DEM. It preserves raster dimensions and requires aligned Web Mercator inputs for XYZ layer use. Coverage discovery, area-to-tile conversion, job orchestration, and distributed processing are research directions in the [roadmap](docs/roadmap.md).
 
 Stratum Engine is open source under the [MIT License](LICENSE). Third-party data and dependencies retain their own terms. Consult the [AWS Terrain Tiles registry](https://registry.opendata.aws/terrain-tiles/) and [dataset attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) before redistributing processed tiles.
 
